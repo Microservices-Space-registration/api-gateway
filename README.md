@@ -1,0 +1,7 @@
+# api-gateway
+
+Punto único de entrada del sistema de reservas de espacios: valida el JWT (RS256), descarta las cabeceras de identidad que envíe el cliente y reenvía cada petición al microservicio que corresponde con `X-User-Id` y `X-User-Role`.
+
+- Stack: Java 17, Spring Boot 3.3, Spring Cloud Gateway (WebFlux).
+- Documentación, historias y reglas de negocio: [project-docs](https://github.com/Microservices-Space-registration/project-docs).
+- Historia: [US-GW-01](https://github.com/Microservices-Space-registration/api-gateway/issues/1).

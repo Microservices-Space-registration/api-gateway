@@ -2,6 +2,10 @@ server.port: 8080
 spring.application.name: api-gateway
 # Clave pública RSA (PEM) con la que se verifican los tokens. El gateway nunca tiene la privada.
 jwt.public-key-file: ${JWT_PUBLIC_KEY_FILE:/run/secrets/jwt_public.pem}
+# Un servicio caído o lento no debe colgar al cliente: conexión 2 s, respuesta 15 s (503 / 504 como problem+json).
+spring.cloud.gateway.httpclient:
+  connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+  response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:15s}
 # Cada /api/<servicio>/** se reenvía a su servicio sin el prefijo /api (CA-5).
 # Las URL por defecto son los nombres de servicio de docker compose.
 spring.cloud.gateway.routes:

@@ -1,6 +1,8 @@
 # api-gateway
 
-Punto único de entrada del sistema de reservas de espacios: valida el JWT (RS256), descarta las cabeceras de identidad que envíe el cliente y reenvía cada petición al microservicio que corresponde con `X-User-Id` y `X-User-Role`.
+Punto único de entrada del sistema de reservas de espacios: valida el JWT (RS256), descarta las cabeceras de identidad que envíe el cliente y reenvía cada petición al microservicio que corresponde con `X-User-Id`, `X-User-Role` y `X-User-Email` (tomados del token firmado).
+
+Si un servicio no responde, el gateway contesta `503` (caído) o `504` (lento) como `application/problem+json`. Rutas públicas (sin token): `/api/auth/register`, `/login`, `/refresh` y `/logout`.
 
 - Stack: Java 17, Spring Boot 3.3, Spring Cloud Gateway (WebFlux).
 - Documentación, historias y reglas de negocio: [project-docs](https://github.com/Microservices-Space-registration/project-docs).

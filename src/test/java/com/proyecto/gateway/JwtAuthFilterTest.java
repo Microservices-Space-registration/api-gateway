@@ -388,4 +388,68 @@ class JwtAuthFilterTest {
             assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
         }
     }
+
+    // ---- documentación (US-GW-02) ------------------------------------------------------------------
+
+    @Nested
+    class Documentacion {
+
+        private MockServerWebExchange request(org.springframework.http.HttpMethod method, String path) {
+            return MockServerWebExchange.from(MockServerHttpRequest.method(method, path));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/docs/auth/v3/api-docs", "/docs/resources/v3/api-docs", "/docs/bookings/v3/api-docs",
+                "/docs/notifications/v3/api-docs"})
+        void losCuatroDocumentos_getYHeadSonPublicos(String path) {
+            assertThat(run(request(org.springframework.http.HttpMethod.GET, path))).isNotNull();
+        }
+
+        @Test
+        void head_tambienEsPublico() {
+            assertThat(run(request(org.springframework.http.HttpMethod.HEAD, "/docs/auth/v3/api-docs"))).isNotNull();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"POST", "PUT", "DELETE", "PATCH"})
+        void otrosMetodos_exigenToken(String method) {
+            assertDenied(request(org.springframework.http.HttpMethod.valueOf(method), "/docs/auth/v3/api-docs"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/docs/otro/v3/api-docs", "/docs/auth/v3/api-docs/", "/docs/auth/v3/api-docs/x", "/docs/auth",
+                "/docs/auth/v3/api-docs/../../api/bookings/1", "/docs/auth/%2e%2e/v3/api-docs", "/docs/auth/v3/api-docs;x=1",
+                "/DOCS/auth/v3/api-docs", "/v3/api-docs", "/swagger-ui.html"})
+        void rutasQueNoSonExactamenteLasDeDocumentos_exigenToken(String path) {
+            assertDenied(request(org.springframework.http.HttpMethod.GET, path));
+        }
+
+        @Test
+        void conLaDocumentacionDesactivada_losDocumentosNoSonPublicos() {
+            JwtAuthFilter disabled = new JwtAuthFilter(TestKeys.VALID.getPublic(), false);
+            var exchange = request(org.springframework.http.HttpMethod.GET, "/docs/auth/v3/api-docs");
+
+            disabled.filter(exchange, chain).block();
+
+            assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            verifyNoInteractions(chain);
+        }
+
+        @Test
+        void conLaDocumentacionDesactivada_lasRutasPublicasDeAuthSiguenSiendoPublicas() {
+            JwtAuthFilter disabled = new JwtAuthFilter(TestKeys.VALID.getPublic(), false);
+            when(chain.filter(any())).thenReturn(Mono.empty());
+
+            disabled.filter(exchange("/api/auth/login", null), chain).block();
+
+            verify(chain).filter(any());
+        }
+
+        @Test
+        void unDocumentoPublico_tambienEliminaLaIdentidadFalsificada() {
+            var forwarded = run(exchange("/docs/auth/v3/api-docs", null, "X-User-Role", "ADMIN", "X-User-Email", "admin@evil.com"));
+
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKeys("X-User-Role", "X-User-Id", "X-User-Email");
+        }
+    }
 }

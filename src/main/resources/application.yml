@@ -6,24 +6,43 @@ jwt.public-key-file: ${JWT_PUBLIC_KEY_FILE:/run/secrets/jwt_public.pem}
 spring.cloud.gateway.httpclient:
   connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
   response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:15s}
+# URL de cada servicio (por defecto, los nombres de servicio de docker compose) y documentación (US-GW-02).
+gateway:
+  services:
+    auth: ${AUTH_SERVICE_URL:http://auth-service:8081}
+    resources: ${RESOURCE_SERVICE_URL:http://resource-service:8082}
+    bookings: ${BOOKING_SERVICE_URL:http://booking-service:8083}
+    notifications: ${NOTIFICATION_SERVICE_URL:http://notification-service:8084}
+  # DOCS_ENABLED=false desactiva el Swagger UI y los documentos (producción).
+  docs.enabled: ${DOCS_ENABLED:true}
 # Cada /api/<servicio>/** se reenvía a su servicio sin el prefijo /api (CA-5).
-# Las URL por defecto son los nombres de servicio de docker compose.
 spring.cloud.gateway.routes:
   - id: auth-service
-    uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+    uri: ${gateway.services.auth}
     predicates: [Path=/api/auth/**]
     filters: [StripPrefix=1]
   - id: resource-service
-    uri: ${RESOURCE_SERVICE_URL:http://resource-service:8082}
+    uri: ${gateway.services.resources}
     predicates: [Path=/api/resources/**]
     filters: [StripPrefix=1]
   - id: booking-service
-    uri: ${BOOKING_SERVICE_URL:http://booking-service:8083}
+    uri: ${gateway.services.bookings}
     predicates: [Path=/api/bookings/**]
     filters: [StripPrefix=1]
   - id: notification-service
-    uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8084}
+    uri: ${gateway.services.notifications}
     predicates: [Path=/api/notifications/**]
     filters: [StripPrefix=1]
 # Solo health: el resto de endpoints de actuator no se expone.
 management.endpoints.web.exposure.include: health
+
+# Un solo Swagger UI: cada entrada apunta a /docs/<servicio>/v3/api-docs, que el gateway enruta al servicio.
+springdoc:
+  api-docs.enabled: ${gateway.docs.enabled}
+  swagger-ui:
+    enabled: ${gateway.docs.enabled}
+    urls:
+      - {name: auth, url: /docs/auth/v3/api-docs}
+      - {name: resources, url: /docs/resources/v3/api-docs}
+      - {name: bookings, url: /docs/bookings/v3/api-docs}
+      - {name: notifications, url: /docs/notifications/v3/api-docs}

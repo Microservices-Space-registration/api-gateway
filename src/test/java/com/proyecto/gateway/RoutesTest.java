@@ -29,13 +29,31 @@ class RoutesTest extends IntegrationTestBase {
 
     @Test
     void existenLasCuatroRutasConLosNombresDeServicioDeCompose() {
-        var uris = routes.getRoutes().collectMap(Route::getId, r -> r.getUri().toString()).block();
+        var uris = routes.getRoutes().filter(r -> !r.getId().startsWith("docs-"))
+                .collectMap(Route::getId, r -> r.getUri().toString()).block();
 
         assertThat(uris).containsOnly(
                 java.util.Map.entry("auth-service", "http://auth-service:8081"),
                 java.util.Map.entry("resource-service", "http://resource-service:8082"),
                 java.util.Map.entry("booking-service", "http://booking-service:8083"),
                 java.util.Map.entry("notification-service", "http://notification-service:8084"));
+    }
+
+    @Test
+    void US_GW_02_cadaServicioTieneSuRutaDeDocumentoApuntandoAlMismoServicio() {
+        var all = routes.getRoutes().collectMap(Route::getId, r -> r.getUri().toString()).block();
+
+        assertThat(all).containsEntry("docs-auth", "http://auth-service:8081")
+                .containsEntry("docs-resources", "http://resource-service:8082")
+                .containsEntry("docs-bookings", "http://booking-service:8083")
+                .containsEntry("docs-notifications", "http://notification-service:8084");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/docs/auth/v3/api-docs, docs-auth", "/docs/resources/v3/api-docs, docs-resources",
+            "/docs/bookings/v3/api-docs, docs-bookings", "/docs/notifications/v3/api-docs, docs-notifications"})
+    void US_GW_02_lasRutasDeDocumentosSonExactas(String path, String expected) {
+        assertThat(routeIdsMatching(path)).containsExactly(expected);
     }
 
     @ParameterizedTest

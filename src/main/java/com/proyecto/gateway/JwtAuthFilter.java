@@ -4,10 +4,13 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -35,7 +38,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     // Rutas exactas: /api/auth/login/ (con barra final) o /api/auth/users/... sí exigen token.
     // logout es público porque su credencial es el refresh token (cookie), no el access token: con el access vencido
     // el usuario debe poder cerrar sesión igual.
-    private static final Set<String> PUBLIC_PATHS =
+    static final Set<String> PUBLIC_PATHS =
             Set.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout");
     // Los valores van a una cabecera: solo caracteres que no permitan inyectar nada.
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
@@ -44,9 +47,20 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     // shortcut: un email con caracteres no ASCII no se propaga (el servicio que lo necesite responde 401); si hace falta, codificarlo en Base64.
     private static final Pattern SAFE_EMAIL = Pattern.compile("[\\x21-\\x7E]{3,254}");
 
+    // US-GW-02: los documentos OpenAPI enrutados (solo lectura) no exigen token mientras DOCS_ENABLED no sea false.
+    // El Swagger UI y su configuración los sirve el propio gateway (springdoc), fuera de las rutas: este filtro no los ve.
+    private static final Set<String> DOCS_PATHS = Set.copyOf(DocsConfig.SERVICES.stream().map(DocsConfig::docsPath).toList());
+
     private final JwtParser parser;
+    private final boolean docsEnabled;
 
     public JwtAuthFilter(PublicKey publicKey) {
+        this(publicKey, true);
+    }
+
+    @Autowired
+    public JwtAuthFilter(PublicKey publicKey, @Value("${gateway.docs.enabled:true}") boolean docsEnabled) {
+        this.docsEnabled = docsEnabled;
         // verifyWith(PublicKey) solo admite algoritmos asimétricos: un token HS256 o "none" se rechaza.
         this.parser = Jwts.parser().verifyWith(publicKey).build();
     }
@@ -61,7 +75,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             h.remove(HEADER_USER_EMAIL);
         });
 
-        if (PUBLIC_PATHS.contains(request.getPath().value())) {
+        if (isPublic(request)) {
             return chain.filter(exchange.mutate().request(forwarded.build()).build());
         }
 
@@ -91,6 +105,15 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             forwarded.header(HEADER_USER_EMAIL, email);
         }
         return chain.filter(exchange.mutate().request(forwarded.build()).build());
+    }
+
+    private boolean isPublic(ServerHttpRequest request) {
+        String path = request.getPath().value();
+        if (PUBLIC_PATHS.contains(path)) {
+            return true;
+        }
+        return docsEnabled && DOCS_PATHS.contains(path)
+                && (request.getMethod() == HttpMethod.GET || request.getMethod() == HttpMethod.HEAD);
     }
 
     @Override

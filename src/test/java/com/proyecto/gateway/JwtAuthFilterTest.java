@@ -63,6 +63,11 @@ class JwtAuthFilterTest {
         return builder.signWith(signer.getPrivate(), Jwts.SIG.RS256).compact();
     }
 
+    private static String tokenWithEmail(Object email) {
+        return Jwts.builder().subject(USER_ID).claim("role", "USER").claim("email", email)
+                .expiration(in(900)).signWith(TestKeys.VALID.getPrivate(), Jwts.SIG.RS256).compact();
+    }
+
     private static String validToken() {
         return token(TestKeys.VALID, USER_ID, "USER", in(900));
     }
@@ -289,6 +294,89 @@ class JwtAuthFilterTest {
             var forwarded = run(exchange("/api/auth/login", null, "x-user-role", "ADMIN"));
 
             assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Role");
+        }
+    }
+
+    // ---- X-User-Email ---------------------------------------------------------------------------
+
+    @Nested
+    class EmailDelUsuario {
+
+        @Test
+        void tokenConEmail_loReenviaEnXUserEmail() {
+            var forwarded = run(exchange(PROTECTED, "Bearer " + tokenWithEmail("ana@mail.com")));
+
+            assertThat(forwarded.getRequest().getHeaders().get("X-User-Email")).containsExactly("ana@mail.com");
+        }
+
+        @Test
+        void tokenSinEmail_noPonenLaCabeceraPeroPasa() {
+            var forwarded = run(exchange(PROTECTED, "Bearer " + validToken()));
+
+            assertThat(forwarded).isNotNull();
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
+        }
+
+        @Test
+        void rutaProtegida_prevaleceElDelTokenSobreElFalsificado() {
+            var forwarded = run(exchange(PROTECTED, "Bearer " + tokenWithEmail("ana@mail.com"),
+                    "X-User-Email", "admin@evil.com"));
+
+            assertThat(forwarded.getRequest().getHeaders().get("X-User-Email")).containsExactly("ana@mail.com");
+        }
+
+        @Test
+        void tokenSinEmail_seEliminaElFalsificado() {
+            var forwarded = run(exchange(PROTECTED, "Bearer " + validToken(), "X-User-Email", "admin@evil.com"));
+
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
+        }
+
+        @Test
+        void rutaPublica_seEliminaElFalsificadoYNoSePonenCabecerasDeIdentidad() {
+            var forwarded = run(exchange("/api/auth/login", null, "x-user-email", "admin@evil.com"));
+
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
+        }
+
+        @Test
+        void sinToken_elFalsificadoNuncaSeReenvia() {
+            assertDenied(exchange(PROTECTED, null, "X-User-Email", "admin@evil.com"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"ana@mail.com\r\nX-User-Role: ADMIN", "ana @mail.com", "sin-arroba", "añ@mail.com", "a@", "<x>\n@y"})
+        void emailInseguroOMalFormado_noSePropagaPeroElTokenSigueSiendoValido(String email) {
+            var forwarded = run(exchange(PROTECTED, "Bearer " + tokenWithEmail(email)));
+
+            assertThat(forwarded).isNotNull();
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
+            assertThat(forwarded.getRequest().getHeaders().getFirst("X-User-Role")).isEqualTo("USER");
+        }
+
+        @Test
+        void emailQueNoEsTexto_401() {
+            // claims.get("email", String.class) lanza RequiredTypeException (JwtException): ante la duda, 401.
+            assertDenied(exchange(PROTECTED, "Bearer " + tokenWithEmail(42)));
+        }
+
+        @Test
+        void borde_emailDe254CaracteresSePropagaYDe255No() {
+            String email254 = "a".repeat(64) + "@" + "b".repeat(189);
+            assertThat(email254).hasSize(254);
+
+            var ok = run(exchange(PROTECTED, "Bearer " + tokenWithEmail(email254)));
+            assertThat(ok.getRequest().getHeaders().getFirst("X-User-Email")).isEqualTo(email254);
+        }
+
+        @Test
+        void borde_emailDe255CaracteresNoSePropaga() {
+            String email255 = "a".repeat(65) + "@" + "b".repeat(189);
+            assertThat(email255).hasSize(255);
+
+            var forwarded = run(exchange(PROTECTED, "Bearer " + tokenWithEmail(email255)));
+
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Email");
         }
     }
 }

@@ -1,0 +1,4 @@
+server.port: 8080
+spring.application.name: api-gateway
+# Solo health: el resto de endpoints de actuator no se expone.
+management.endpoints.web.exposure.include: health

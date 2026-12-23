@@ -2,5 +2,24 @@ server.port: 8080
 spring.application.name: api-gateway
 # Clave pública RSA (PEM) con la que se verifican los tokens. El gateway nunca tiene la privada.
 jwt.public-key-file: ${JWT_PUBLIC_KEY_FILE:/run/secrets/jwt_public.pem}
+# Cada /api/<servicio>/** se reenvía a su servicio sin el prefijo /api (CA-5).
+# Las URL por defecto son los nombres de servicio de docker compose.
+spring.cloud.gateway.routes:
+  - id: auth-service
+    uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+    predicates: [Path=/api/auth/**]
+    filters: [StripPrefix=1]
+  - id: resource-service
+    uri: ${RESOURCE_SERVICE_URL:http://resource-service:8082}
+    predicates: [Path=/api/resources/**]
+    filters: [StripPrefix=1]
+  - id: booking-service
+    uri: ${BOOKING_SERVICE_URL:http://booking-service:8083}
+    predicates: [Path=/api/bookings/**]
+    filters: [StripPrefix=1]
+  - id: notification-service
+    uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8084}
+    predicates: [Path=/api/notifications/**]
+    filters: [StripPrefix=1]
 # Solo health: el resto de endpoints de actuator no se expone.
 management.endpoints.web.exposure.include: health

@@ -32,9 +32,11 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     static final String HEADER_USER_EMAIL = "X-User-Email";
 
     private static final String BEARER = "Bearer ";
-    // Rutas exactas: /api/auth/login/ (con barra final) o /api/auth/logout sí exigen token.
+    // Rutas exactas: /api/auth/login/ (con barra final) o /api/auth/users/... sí exigen token.
+    // logout es público porque su credencial es el refresh token (cookie), no el access token: con el access vencido
+    // el usuario debe poder cerrar sesión igual.
     private static final Set<String> PUBLIC_PATHS =
-            Set.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh");
+            Set.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout");
     // Los valores van a una cabecera: solo caracteres que no permitan inyectar nada.
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final Pattern SAFE_ROLE = Pattern.compile("[A-Z_]{1,20}");

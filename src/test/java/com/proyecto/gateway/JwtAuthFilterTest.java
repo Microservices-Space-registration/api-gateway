@@ -132,7 +132,7 @@ class JwtAuthFilterTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"/api/auth/login", "/api/auth/register", "/api/auth/refresh"})
+        @ValueSource(strings = {"/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout"})
         void rutasPublicas_pasanSinToken(String path) {
             var forwarded = run(exchange(path, null));
 
@@ -170,7 +170,7 @@ class JwtAuthFilterTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"/api/auth/logout", "/api/auth/login/", "/api/auth/", "/api/auth/users/1/role", "/api/resources"})
+        @ValueSource(strings = {"/api/auth/logout/", "/api/auth/logoutx", "/api/auth/login/", "/api/auth/", "/api/auth/users/1/role", "/api/resources"})
         void rutasQueNoSonLasPublicasExactas_exigenToken(String path) {
             assertDenied(exchange(path, null));
         }
@@ -275,6 +275,15 @@ class JwtAuthFilterTest {
             HttpHeaders headers = forwarded.getRequest().getHeaders();
             assertThat(headers.get("X-User-Role")).containsExactly("USER");
             assertThat(headers.get("X-User-Id")).containsExactly(USER_ID);
+        }
+
+        @Test
+        void logout_tambienEliminaLaIdentidadFalsificada() {
+            var forwarded = run(exchange("/api/auth/logout", null,
+                    "X-User-Role", "ADMIN", "X-User-Id", "otro", "X-User-Email", "admin@evil.com"));
+
+            assertThat(forwarded).isNotNull();
+            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKeys("X-User-Id", "X-User-Role", "X-User-Email");
         }
 
         @Test

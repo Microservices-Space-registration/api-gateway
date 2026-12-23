@@ -1,0 +1,10 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    uses: Microservices-Space-registration/project-docs/.github/workflows/java-ci.yml@main

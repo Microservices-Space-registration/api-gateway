@@ -1,4 +1,6 @@
 server.port: 8080
 spring.application.name: api-gateway
+# Clave pública RSA (PEM) con la que se verifican los tokens. El gateway nunca tiene la privada.
+jwt.public-key-file: ${JWT_PUBLIC_KEY_FILE:/run/secrets/jwt_public.pem}
 # Solo health: el resto de endpoints de actuator no se expone.
 management.endpoints.web.exposure.include: health
